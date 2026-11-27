@@ -1,4 +1,4 @@
-﻿# 🔐 Passwortdepot
+# 🔐 Passwortdepot
 
 Ein persönlicher, portabler Passwort-Tresor: **eine HTML-Datei als Programm** und **eine verschlüsselte Tresor-Datei** (`.pwdepot`) für die Daten. Er läuft komplett lokal im Browser: ohne Installation, ohne Server und ohne Konto.
 
@@ -64,6 +64,7 @@ node tools/migrate.js alt/Passwortdepot.html Passwortdepot.pwdepot
 
 ## Versionen
 
+- **2.2.1** (2026-11-27): Am Handy immer klassisches Öffnen der Tresor-Datei (direkter Dateizugriff von Chrome für Android ist unzuverlässig)
 - **2.2.0** (2026-11-16): lokaler Dienst für zuverlässiges automatisches Speichern ohne Auswahlfenster; Schutz gegen Überschreiben durch einen anderen Tresor; automatische Sicherungen. Als lokale Datei (file://) nur klassisches Öffnen und Download.
 - **2.0.1** (2026-11-16): Startbildschirm zeigt nur noch „Tresor-Datei öffnen“; „Neuen Tresor anlegen“ ist versteckt und mit Warnung versehen; ein leerer Tresor wird als `Neuer-Tresor.pwdepot` vorgeschlagen, damit er nie den echten überschreibt
 - **2.0.0** (2026-11-16): Programm und Daten getrennt. Der Tresor liegt in einer eigenen `.pwdepot`-Datei, die der Browser zuverlässig speichern kann (das Überschreiben der HTML-Datei schlug in Chrome fehl). Die App merkt sich die Datei und öffnet sie beim Start; ungespeicherte Änderungen werden beim Entsperren automatisch übernommen.
