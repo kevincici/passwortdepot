@@ -64,6 +64,7 @@ node tools/migrate.js alt/Passwortdepot.html Passwortdepot.pwdepot
 
 ## Versionen
 
+- **2.5.0** (2026-11-29): Entsperren per Fingerabdruck (Passkey mit PRF-Erweiterung). Das Master-Passwort liegt dafür verschlüsselt nur auf dem Gerät; Schlüssel nur nach Fingerabdruck verfügbar.
 - **2.4.1** (2026-11-29): Updates kommen in der installierten App sofort an (Service Worker umgeht den Zwischenspeicher); Versionsnummer auf dem Startbildschirm
 - **2.4.0** (2026-11-29): Die zuletzt geöffnete Tresor-Datei wird als verschlüsselte Kopie gemerkt (v. a. am Handy). Beim Start reicht das Master-Passwort; neuere Datei per Link laden, Kopie per Link entfernen.
 - **2.3.0** (2026-11-29): als App installierbar (Manifest, Symbole, Service Worker); startet auch ohne Internet. Der Service Worker speichert nur Programmdateien, nie Tresor-Daten.

@@ -260,7 +260,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <script>
 'use strict';
 /* ====== Grundlagen ====== */
-const APP_VERSION = '2.4.1';
+const APP_VERSION = '2.5.0';
 const ITER = 600000;
 const AAD = new TextEncoder().encode('passwortdepot-v1');
 const $ = (s, r = document) => r.querySelector(s);
@@ -515,6 +515,7 @@ function renderLock(msg) {
       <div class="row"><input class="inp grow" type="password" id="pw" autofocus autocomplete="current-password"><button type="button" class="ib" id="tg" title="Anzeigen">${ic('eye')}</button></div></div>
     <div class="err" id="err"></div>
     <button class="btn primary" id="go">${ic('key')}Entsperren</button>
+    ${Bio.usable() ? `<button type="button" class="btn" id="bio" style="width:100%;justify-content:center;margin-top:10px;padding:13px">${ic('shield')}Mit Fingerabdruck entsperren</button>` : ''}
     <div class="foot"><button type="button" class="linkbtn" id="openfile">${S.fromCache ? 'Neuere Datei aus OneDrive laden' : 'Andere Tresor-Datei öffnen'}</button><button type="button" class="linkbtn" id="about">Wie sicher ist das?</button></div>
     ${S.fromCache ? `<div class="foot"><button type="button" class="linkbtn" id="forget" style="color:var(--muted)">Gemerkte Kopie von diesem Gerät entfernen</button></div>` : ''}
     ${S.blob?.saved && !S.fromCache ? `<div class="foot"><span class="small muted">${S.restoreOnly ? 'Zwischengespeichert' : 'Zuletzt gespeichert'}: ${new Date(S.blob.saved).toLocaleString('de-DE')}</span></div>` : ''}
@@ -523,6 +524,7 @@ function renderLock(msg) {
   $('#tg').onclick = () => { const p = $('#pw'); p.type = p.type === 'password' ? 'text' : 'password'; $('#tg').innerHTML = ic(p.type === 'password' ? 'eye' : 'eyeoff'); };
   $('#openfile').onclick = openVaultFile;
   $('#about').onclick = showAbout;
+  if ($('#bio')) $('#bio').onclick = bioUnlock;
   if ($('#forget')) $('#forget').onclick = () => { LastVault.clear(); S.blob = null; S.fileName = ''; S.fromCache = false; renderSetup(); toast('Gemerkte Kopie entfernt'); };
   $('#f').onsubmit = async e => {
     e.preventDefault();
@@ -734,11 +736,13 @@ function toggleMenu() {
   const it = (a, i, t) => `<button data-m="${a}">${ic(i)}${t}</button>`;
   m.innerHTML = it('audit', 'shield', 'Sicherheitscheck') + it('gen', 'dice', 'Passwort-Generator') + it('cats', 'tag', 'Bereiche verwalten') + '<hr>' +
     it('open', 'folder', 'Andere Tresor-Datei öffnen') + it('saveas', 'save', 'Tresor-Datei speichern unter … (z. B. USB-Stick)') +it('backup', 'download', 'Verschlüsseltes Backup herunterladen') + it('importcsv', 'upload', 'CSV importieren') + it('exportcsv', 'download', 'Als CSV exportieren (unverschlüsselt)') + '<hr>' +
-    it('settings', 'sliders', 'Einstellungen') + it('master', 'key', 'Master-Passwort ändern') + it('about', 'info', 'Sicherheit & Transparenz');
+    it('settings', 'sliders', 'Einstellungen') + it('master', 'key', 'Master-Passwort ändern') +
+    (BIO_OK || Bio.get() ? (Bio.usable() ? it('bioremove', 'shield', 'Fingerabdruck-Entsperrung entfernen') : it('biosetup', 'shield', 'Fingerabdruck einrichten')) : '') +
+    it('about', 'info', 'Sicherheit & Transparenz');
   $('.top').appendChild(m);
   m.addEventListener('click', ev => {
     const b = ev.target.closest('[data-m]'); if (!b) return; m.remove();
-    ({open:async () => { await lock(); openVaultFile(); }, audit, gen:() => generatorModal(), cats:manageCats, saveas:() => save(true, true), backup:downloadBackup, importcsv:importCSV, exportcsv:exportCSV, settings, master:changeMaster, about:showAbout})[b.dataset.m]();
+    ({open:async () => { await lock(); openVaultFile(); }, audit, gen:() => generatorModal(), cats:manageCats, saveas:() => save(true, true), backup:downloadBackup, importcsv:importCSV, exportcsv:exportCSV, settings, master:changeMaster, biosetup:bioSetup, bioremove:bioRemove, about:showAbout})[b.dataset.m]();
   });
   setTimeout(() => document.addEventListener('mousedown', function h(e) { if (!e.target.closest('.menu') && !e.target.closest('[data-a="menu"]')) { $('.menu')?.remove(); } document.removeEventListener('mousedown', h); }), 0);
 }
@@ -1135,6 +1139,86 @@ function openViaInput() {
   inp.click();
 }
 
+/* ====== Fingerabdruck (Passkey mit PRF-Erweiterung) ======
+   Ablauf: Ein Passkey auf dem Gerät liefert nach Fingerabdruck einen geheimen Wert (PRF).
+   Daraus wird ein AES-Schlüssel abgeleitet, mit dem das Master-Passwort verschlüsselt auf DIESEM Gerät liegt.
+   Ohne Fingerabdruck (bzw. Geräte-Entsperrung) ist dieser Wert nicht zu bekommen. Kein Netz, kein Server. */
+const BIO_KEY = 'passwortdepot-bio-v1';
+const Bio = {
+  get() { try { const b = JSON.parse(localStorage.getItem(BIO_KEY) || 'null'); return b && b.credId && b.ct ? b : null; } catch { return null; } },
+  put(b) { try { localStorage.setItem(BIO_KEY, JSON.stringify(b)); } catch {} },
+  clear() { try { localStorage.removeItem(BIO_KEY); } catch {} },
+  // nur gültig, solange der Tresor denselben Schlüssel (Salt) hat
+  usable() { const b = this.get(); return b && S.blob?.kdf?.salt && b.vaultSalt === S.blob.kdf.salt ? b : null; }
+};
+let BIO_OK = false;
+if (window.isSecureContext && !SERVER && location.protocol !== 'file:' && window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable) {
+  PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(v => { BIO_OK = !!v; }).catch(() => {});
+}
+const rnd = n => crypto.getRandomValues(new Uint8Array(n));
+async function bioKeyFrom(prfOut) {
+  const base = await crypto.subtle.importKey('raw', prfOut, 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'HKDF', hash:'SHA-256', salt:enc.encode('passwortdepot-bio'), info:enc.encode('master-passwort')}, base, {name:'AES-GCM', length:256}, false, ['encrypt', 'decrypt']);
+}
+async function bioPrf(credId, prfSalt) {
+  const res = await navigator.credentials.get({publicKey:{challenge:rnd(32), rpId:location.hostname, allowCredentials:[{type:'public-key', id:credId}], userVerification:'required', timeout:60000, extensions:{prf:{eval:{first:prfSalt}}}}});
+  const out = res?.getClientExtensionResults?.().prf?.results?.first;
+  if (!out) { const e = new Error('Dein Handy liefert für Passkeys keinen geheimen Schlüssel (PRF). Fingerabdruck-Entsperrung ist damit leider nicht möglich.'); e.name = 'NoPRF'; throw e; }
+  return out;
+}
+async function bioSetup() {
+  const m = modal(`<h2>Fingerabdruck einrichten</h2>
+    <p class="sub">Bestätige einmal dein Master-Passwort. Danach fragt das Handy nach deinem Fingerabdruck (unter Umständen zweimal).</p>
+    <form id="bf" autocomplete="off"><div class="field"><label>Master-Passwort</label><input class="inp" type="password" id="bp" autofocus autocomplete="current-password"></div>
+    <div class="err" id="berr"></div>
+    <div class="alert info">${ic('info')}<div>Das Master-Passwort wird verschlüsselt <b>nur auf diesem Gerät</b> abgelegt und lässt sich nur mit deinem Fingerabdruck wieder entschlüsseln. Am PC und auf neuen Geräten brauchst du weiterhin das Master-Passwort.</div></div>
+    <div class="btns"><button type="button" class="btn" id="bc">Abbrechen</button><button class="btn primary" id="bgo">${ic('key')}Einrichten</button></div></form>`);
+  $('#bc', m).onclick = closeModal;
+  $('#bf', m).onsubmit = async ev => {
+    ev.preventDefault();
+    const pw = $('#bp', m).value, err = $('#berr', m);
+    busy($('#bgo', m), true);
+    try { const test = await Vault.seal(S.key, S.salt, S.iter, {}); await Vault.open(pw, test); }
+    catch { busy($('#bgo', m), false); return err.textContent = 'Master-Passwort ist falsch.'; }
+    try {
+      const prfSalt = rnd(32);
+      const cred = await navigator.credentials.create({publicKey:{
+        rp:{name:'Passwortdepot', id:location.hostname},
+        user:{id:rnd(16), name:'Passwortdepot', displayName:'Passwortdepot'},
+        challenge:rnd(32),
+        pubKeyCredParams:[{type:'public-key', alg:-7}, {type:'public-key', alg:-257}],
+        authenticatorSelection:{authenticatorAttachment:'platform', residentKey:'preferred', userVerification:'required'},
+        timeout:60000, extensions:{prf:{eval:{first:prfSalt}}}}});
+      const ext = cred.getClientExtensionResults?.().prf;
+      if (ext && ext.enabled === false) { const e = new Error('Dein Handy unterstützt die nötige Passkey-Erweiterung (PRF) nicht.'); e.name = 'NoPRF'; throw e; }
+      const credId = new Uint8Array(cred.rawId);
+      const prfOut = ext?.results?.first || await bioPrf(credId, prfSalt);
+      const key = await bioKeyFrom(prfOut), iv = rnd(12);
+      const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, enc.encode(pw));
+      Bio.put({credId:b64(credId), prfSalt:b64(prfSalt), iv:b64(iv), ct:b64(ct), vaultSalt:b64(S.salt), created:now()});
+      closeModal(); toast('Fingerabdruck eingerichtet', 'check');
+    } catch (e) {
+      busy($('#bgo', m), false);
+      err.textContent = e?.name === 'NotAllowedError' ? 'Abgebrochen oder Fingerabdruck nicht bestätigt.' : (e?.message || String(e));
+    }
+  };
+}
+async function bioUnlock() {
+  const b = Bio.usable(); if (!b) return;
+  const btn = $('#bio'); busy(btn, true);
+  try {
+    const prfOut = await bioPrf(unb64(b.credId), unb64(b.prfSalt));
+    const key = await bioKeyFrom(prfOut);
+    const pw = dec.decode(await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(b.iv)}, key, unb64(b.ct)));
+    busy(btn, false);
+    $('#pw').value = pw; $('#f').requestSubmit();
+  } catch (e) {
+    busy(btn, false);
+    $('#err').textContent = e?.name === 'NotAllowedError' ? 'Fingerabdruck abgebrochen. Du kannst auch das Master-Passwort eingeben.' : (e?.name === 'NoPRF' ? e.message : 'Fingerabdruck hat nicht geklappt. Bitte Master-Passwort eingeben.');
+  }
+}
+function bioRemove() { Bio.clear(); toast('Fingerabdruck-Entsperrung entfernt'); }
+
 /* ====== Transparenz ====== */
 function showAbout() {
   const m = modal(`<h2>Sicherheit & Transparenz</h2><p class="sub">So funktioniert dein Passwortdepot, ohne Geheimnisse.</p>
@@ -1147,7 +1231,9 @@ function showAbout() {
     <h3>🌐 Kein Internet</h3>
     <p>Eine Sicherheitsregel im Dateikopf (<b>Content-Security-Policy</b>) verbietet der App jede Netzwerkverbindung. Deine Daten können also nirgendwohin gesendet werden, auch nicht versehentlich.</p>
     <h3>💾 Wo liegen die Daten?</h3>
-    <p>In deiner Tresor-Datei${S.fileName ? ` <b>${esc(S.fileName)}</b>` : ' (<b>.pwdepot</b>)'}, getrennt vom Programm. Sie enthält nur verschlüsselten Text; öffne sie mit einem Texteditor und du siehst Zeichensalat. Am Handy merkt sich die App zusätzlich eine <b>verschlüsselte Kopie</b> der zuletzt geöffneten Datei, damit du sie nicht jedes Mal auswählen musst (entfernbar über „Gemerkte Kopie von diesem Gerät entfernen“). Für den USB-Stick einfach den Ordner kopieren.</p>
+    <p>In deiner Tresor-Datei${S.fileName ? ` <b>${esc(S.fileName)}</b>` : ' (<b>.pwdepot</b>)'}, getrennt vom Programm. Sie enthält nur verschlüsselten Text; öffne sie mit einem Texteditor und du siehst Zeichensalat. Am Handy merkt sich die App zusätzlich eine <b>verschlüsselte Kopie</b> der zuletzt geöffneten Datei, damit du sie nicht jedes Mal auswählen musst (entfernbar über „Gemerkte Kopie von diesem Gerät entfernen“).</p>
+    <h3>👆 Fingerabdruck</h3>
+    <p>Optional (Menü → „Fingerabdruck einrichten“): Ein <b>Passkey</b> auf dem Gerät liefert nach deinem Fingerabdruck einen geheimen Schlüssel. Damit ist dein Master-Passwort verschlüsselt <b>nur auf diesem Gerät</b> abgelegt. Dein Fingerabdruck selbst verlässt nie das Handy, und es wird nichts übertragen. Nach einer Änderung des Master-Passworts richtest du ihn neu ein. Für den USB-Stick einfach den Ordner kopieren.</p>
     <h3>🔍 Selbst prüfen</h3>
     <p>Der komplette Programmcode steht lesbar in dieser Datei (Rechtsklick → Seitenquelltext). Es gibt keinen Server, kein Konto und keine Hintertür.</p>
     <h3>⚠️ Wichtig</h3>
