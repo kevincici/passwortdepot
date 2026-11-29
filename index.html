@@ -260,7 +260,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <script>
 'use strict';
 /* ====== Grundlagen ====== */
-const APP_VERSION = '2.4.0';
+const APP_VERSION = '2.4.1';
 const ITER = 600000;
 const AAD = new TextEncoder().encode('passwortdepot-v1');
 const $ = (s, r = document) => r.querySelector(s);
@@ -470,6 +470,7 @@ function renderSetup() {
     <div class="foot"><span class="small muted">Tipp: 4–5 zufällige Wörter, nach dem Muster Wort-Wort-Wort-Wort-Zahl, aber eigene Wörter</span></div>
     <div class="foot"><button type="button" class="linkbtn" id="openfile">Vorhandene Tresor-Datei öffnen</button><button type="button" class="linkbtn" id="about">Wie sicher ist das?</button></div>
     </div>
+    <div class="small" style="text-align:center;margin-top:16px;color:var(--faint)">Version ${APP_VERSION}</div>
   </form></div>`;
   if ($('#shownew')) $('#shownew').onclick = () => { $('#create').classList.remove('hidden'); $('#shownew').parentElement.classList.add('hidden'); $('#p1').focus(); };
   if ($('#about2')) $('#about2').onclick = showAbout;
@@ -517,6 +518,7 @@ function renderLock(msg) {
     <div class="foot"><button type="button" class="linkbtn" id="openfile">${S.fromCache ? 'Neuere Datei aus OneDrive laden' : 'Andere Tresor-Datei öffnen'}</button><button type="button" class="linkbtn" id="about">Wie sicher ist das?</button></div>
     ${S.fromCache ? `<div class="foot"><button type="button" class="linkbtn" id="forget" style="color:var(--muted)">Gemerkte Kopie von diesem Gerät entfernen</button></div>` : ''}
     ${S.blob?.saved && !S.fromCache ? `<div class="foot"><span class="small muted">${S.restoreOnly ? 'Zwischengespeichert' : 'Zuletzt gespeichert'}: ${new Date(S.blob.saved).toLocaleString('de-DE')}</span></div>` : ''}
+    <div class="small" style="text-align:center;margin-top:16px;color:var(--faint)">Version ${APP_VERSION}</div>
   </form></div>`;
   $('#tg').onclick = () => { const p = $('#pw'); p.type = p.type === 'password' ? 'text' : 'password'; $('#tg').innerHTML = ic(p.type === 'password' ? 'eye' : 'eyeoff'); };
   $('#openfile').onclick = openVaultFile;
