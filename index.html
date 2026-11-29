@@ -260,7 +260,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <script>
 'use strict';
 /* ====== Grundlagen ====== */
-const APP_VERSION = '2.3.0';
+const APP_VERSION = '2.4.0';
 const ITER = 600000;
 const AAD = new TextEncoder().encode('passwortdepot-v1');
 const $ = (s, r = document) => r.querySelector(s);
@@ -434,6 +434,10 @@ async function boot() {
       if (r.ok) { S.blob = extractBlob(await r.text()); S.legacy = false; if (S.blob) return renderLock(); }
     } catch {}
   }
+  if (!S.blob && !S.pending && !SERVER) {
+    const c = LastVault.get();
+    if (c) { S.blob = c.blob; S.fileName = c.name || 'Passwortdepot.pwdepot'; S.fromCache = true; return renderLock(); }
+  }
   if (S.blob) renderLock(); else renderSetup();
 }
 function restoreAutosave() {
@@ -505,17 +509,19 @@ function renderLock(msg) {
     <div class="logo"><div class="mark">${ic('lock')}</div><span>Passwortdepot</span></div>
     <h1>Willkommen zurück</h1>
     <p>${msg ? esc(msg) : 'Dein Tresor ist verschlüsselt. Gib dein Master-Passwort ein.'}</p>
-    ${S.fileName ? `<div class="importbox" style="background:rgba(108,140,255,.08);border-color:rgba(108,140,255,.3)">${ic('folder')}<div>Tresor-Datei: <b style="color:var(--text)">${esc(S.fileName)}</b></div></div>` : ''}
+    ${S.fileName ? `<div class="importbox" style="background:rgba(108,140,255,.08);border-color:rgba(108,140,255,.3)">${ic('folder')}<div>${S.fromCache ? 'Gemerkt: ' : 'Tresor-Datei: '}<b style="color:var(--text)">${esc(S.fileName)}</b>${S.fromCache && S.blob?.saved ? `<br><span class="small">Stand vom ${new Date(S.blob.saved).toLocaleString('de-DE')}</span>` : ''}</div></div>` : ''}
     <div class="field"><label for="pw">Master-Passwort</label>
       <div class="row"><input class="inp grow" type="password" id="pw" autofocus autocomplete="current-password"><button type="button" class="ib" id="tg" title="Anzeigen">${ic('eye')}</button></div></div>
     <div class="err" id="err"></div>
     <button class="btn primary" id="go">${ic('key')}Entsperren</button>
-    <div class="foot"><button type="button" class="linkbtn" id="openfile">Andere Tresor-Datei öffnen</button><button type="button" class="linkbtn" id="about">Wie sicher ist das?</button></div>
-    ${S.blob?.saved ? `<div class="foot"><span class="small muted">${S.restoreOnly ? 'Zwischengespeichert' : 'Zuletzt gespeichert'}: ${new Date(S.blob.saved).toLocaleString('de-DE')}</span></div>` : ''}
+    <div class="foot"><button type="button" class="linkbtn" id="openfile">${S.fromCache ? 'Neuere Datei aus OneDrive laden' : 'Andere Tresor-Datei öffnen'}</button><button type="button" class="linkbtn" id="about">Wie sicher ist das?</button></div>
+    ${S.fromCache ? `<div class="foot"><button type="button" class="linkbtn" id="forget" style="color:var(--muted)">Gemerkte Kopie von diesem Gerät entfernen</button></div>` : ''}
+    ${S.blob?.saved && !S.fromCache ? `<div class="foot"><span class="small muted">${S.restoreOnly ? 'Zwischengespeichert' : 'Zuletzt gespeichert'}: ${new Date(S.blob.saved).toLocaleString('de-DE')}</span></div>` : ''}
   </form></div>`;
   $('#tg').onclick = () => { const p = $('#pw'); p.type = p.type === 'password' ? 'text' : 'password'; $('#tg').innerHTML = ic(p.type === 'password' ? 'eye' : 'eyeoff'); };
   $('#openfile').onclick = openVaultFile;
   $('#about').onclick = showAbout;
+  if ($('#forget')) $('#forget').onclick = () => { LastVault.clear(); S.blob = null; S.fileName = ''; S.fromCache = false; renderSetup(); toast('Gemerkte Kopie entfernt'); };
   $('#f').onsubmit = async e => {
     e.preventDefault();
     const pw = $('#pw').value; if (!pw) return;
@@ -546,6 +552,9 @@ function renderLock(msg) {
       const wasLegacy = S.legacy && !S.handle;
       if (restored || S.restoreOnly || wasLegacy) S.dirty = true;
       const wasRestore = restored || S.restoreOnly;
+      // Frisch ausgewählte Datei nach erfolgreichem Entsperren merken (nur verschlüsselt, nie im Dienst-/Datei-Modus nötig)
+      if (S.fromPick && !S.server && !S.handle) LastVault.put(S.blob, S.fileName);
+      S.fromPick = false; S.fromCache = false;
       S.restoreOnly = false;
       applyTheme(); renderMain();
       if (wasRestore) toast('Ungespeicherte Änderungen wiederhergestellt', 'alert');
@@ -908,6 +917,13 @@ const Autosave = {
   put(blob) { try { localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({blob, at:now()})); } catch {} },
   clear() { try { localStorage.removeItem(AUTOSAVE_KEY); } catch {} }
 };
+/* --- Zuletzt geöffnete Tresor-Datei merken (v. a. am Handy): verschlüsselte Kopie, genau wie die Datei selbst --- */
+const LASTVAULT_KEY = 'passwortdepot-lastvault-v1';
+const LastVault = {
+  get() { try { const c = JSON.parse(localStorage.getItem(LASTVAULT_KEY) || 'null'); return c && c.blob && c.blob.format === 'passwortdepot' ? c : null; } catch { return null; } },
+  put(blob, name) { try { localStorage.setItem(LASTVAULT_KEY, JSON.stringify({blob, name, at:now()})); } catch {} },
+  clear() { try { localStorage.removeItem(LASTVAULT_KEY); } catch {} }
+};
 let autoT;
 function scheduleAutosave() {
   clearTimeout(autoT);
@@ -1082,7 +1098,7 @@ function notAVault(name, text) {
   $('#ok', m).onclick = closeModal;
 }
 function loaded(name, b, handle) {
-  S.blob = b; S.pending = null; S.restoreOnly = false;
+  S.blob = b; S.pending = null; S.restoreOnly = false; S.fromCache = false; S.fromPick = !handle;
   if (handle) S.legacy = false;
   else { S.handle = null; S.server = false; S.fileName = name; S.legacy = /\.html?$/i.test(name); }
   renderLock(`„${name}“ geladen. Gib das Master-Passwort dieses Tresors ein.`);

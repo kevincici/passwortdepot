@@ -64,6 +64,7 @@ node tools/migrate.js alt/Passwortdepot.html Passwortdepot.pwdepot
 
 ## Versionen
 
+- **2.4.0** (2026-11-29): Die zuletzt geöffnete Tresor-Datei wird als verschlüsselte Kopie gemerkt (v. a. am Handy). Beim Start reicht das Master-Passwort; neuere Datei per Link laden, Kopie per Link entfernen.
 - **2.3.0** (2026-11-29): als App installierbar (Manifest, Symbole, Service Worker); startet auch ohne Internet. Der Service Worker speichert nur Programmdateien, nie Tresor-Daten.
 - **2.2.1** (2026-11-27): Am Handy immer klassisches Öffnen der Tresor-Datei (direkter Dateizugriff von Chrome für Android ist unzuverlässig)
 - **2.2.0** (2026-11-16): lokaler Dienst für zuverlässiges automatisches Speichern ohne Auswahlfenster; Schutz gegen Überschreiben durch einen anderen Tresor; automatische Sicherungen. Als lokale Datei (file://) nur klassisches Öffnen und Download.
