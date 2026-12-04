@@ -64,6 +64,7 @@ node tools/migrate.js alt/Passwortdepot.html Passwortdepot.pwdepot
 
 ## Versionen
 
+- **Windows-App** (2026-12-04): Starter öffnet das Passwortdepot als eigenes App-Fenster (Chrome/Edge im App-Modus) mit eigenem Symbol (dienst/passwortdepot.ico); Verknüpfungen auf dem Desktop und im Startmenü
 - **2.5.0** (2026-11-29): Entsperren per Fingerabdruck (Passkey mit PRF-Erweiterung). Das Master-Passwort liegt dafür verschlüsselt nur auf dem Gerät; Schlüssel nur nach Fingerabdruck verfügbar.
 - **2.4.1** (2026-11-29): Updates kommen in der installierten App sofort an (Service Worker umgeht den Zwischenspeicher); Versionsnummer auf dem Startbildschirm
 - **2.4.0** (2026-11-29): Die zuletzt geöffnete Tresor-Datei wird als verschlüsselte Kopie gemerkt (v. a. am Handy). Beim Start reicht das Master-Passwort; neuere Datei per Link laden, Kopie per Link entfernen.
