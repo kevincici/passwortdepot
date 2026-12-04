@@ -64,6 +64,7 @@ node tools/migrate.js alt/Passwortdepot.html Passwortdepot.pwdepot
 
 ## Versionen
 
+- **Windows-App, Teil 2** (2026-12-04): Dienst startet über dienst/dienst-starten.vbs im Windows-Autostart; er liefert zusätzlich Manifest und Symbole aus (feste Liste), sodass Chrome das Passwortdepot unter http://127.0.0.1:47811 als echte App installiert, die sich an die Taskleiste anheften lässt
 - **Windows-App** (2026-12-04): Starter öffnet das Passwortdepot als eigenes App-Fenster (Chrome/Edge im App-Modus) mit eigenem Symbol (dienst/passwortdepot.ico); Verknüpfungen auf dem Desktop und im Startmenü
 - **2.5.0** (2026-11-29): Entsperren per Fingerabdruck (Passkey mit PRF-Erweiterung). Das Master-Passwort liegt dafür verschlüsselt nur auf dem Gerät; Schlüssel nur nach Fingerabdruck verfügbar.
 - **2.4.1** (2026-11-29): Updates kommen in der installierten App sofort an (Service Worker umgeht den Zwischenspeicher); Versionsnummer auf dem Startbildschirm

@@ -54,6 +54,18 @@ const server = http.createServer((req, res) => {
     return send(res, 200, html, 'text/html; charset=utf-8');
   }
 
+  // Dateien für die installierbare App (Chrome-App am PC): nur diese feste Liste, nichts anderes aus dem Ordner
+  const STATIC = {
+    '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json; charset=utf-8'],
+    '/icon-192.png': ['icon-192.png', 'image/png'],
+    '/icon-512.png': ['icon-512.png', 'image/png'],
+    '/icon-maskable-512.png': ['icon-maskable-512.png', 'image/png']
+  };
+  if (req.method === 'GET' && STATIC[url]) {
+    try { return send(res, 200, fs.readFileSync(path.join(ROOT, STATIC[url][0])), STATIC[url][1]); }
+    catch { return send(res, 404, 'Nicht gefunden'); }
+  }
+
   if (url === '/api/vault') {
     if (req.headers['x-passwortdepot'] !== '1') return send(res, 403, 'Verboten');
     if (req.headers.origin && req.headers.origin !== ORIGIN) return send(res, 403, 'Verboten');
