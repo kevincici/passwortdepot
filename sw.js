@@ -4,7 +4,7 @@
 // berührt er nie, und er sendet nichts irgendwohin.
 // Strategie "zuerst Netz": Ist Internet da, kommt immer die neueste Version von GitHub;
 // ohne Internet die zuletzt geladene Version.
-const CACHE = 'passwortdepot-app-v4';
+const CACHE = 'passwortdepot-app-v5';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {
