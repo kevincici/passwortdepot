@@ -64,6 +64,7 @@ node tools/migrate.js alt/Passwortdepot.html Passwortdepot.pwdepot
 
 ## Versionen
 
+- **Windows-Starter** (2026-12-06): Passwortdepot.exe (Quelle dienst/launcher/Passwortdepot.cs, Symbol eingebettet) startet bei Bedarf den Dienst und öffnet das App-Fenster. Grund: Startmenü und Taskleiste zeigen Symbole aus separaten .ico-Dateien bzw. von Chrome-Apps nicht zuverlässig an, Symbole in einer .exe schon.
 - **Windows-App, Teil 2** (2026-12-04): Dienst startet über dienst/dienst-starten.vbs im Windows-Autostart; er liefert zusätzlich Manifest und Symbole aus (feste Liste), sodass Chrome das Passwortdepot unter http://127.0.0.1:47811 als echte App installiert, die sich an die Taskleiste anheften lässt
 - **Windows-App** (2026-12-04): Starter öffnet das Passwortdepot als eigenes App-Fenster (Chrome/Edge im App-Modus) mit eigenem Symbol (dienst/passwortdepot.ico); Verknüpfungen auf dem Desktop und im Startmenü
 - **2.6.0** (2026-12-05): Neues Erscheinungsbild im persönlichen Corporate Design „Oliveto“ (Olivgrün + Grau, kleine Rundungen), dunkle Ansicht in Graphit mit Salbei, neue Bereichsfarben und olivgrünes App-Symbol
