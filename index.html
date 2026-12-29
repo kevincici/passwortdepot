@@ -27,7 +27,7 @@
    * Master-Passwort vergessen = Daten verloren. Es gibt keine Hintertür.
 -->
 <style>
-/* Corporate Design „Noir“: Olivgrün + Grau, Schrift Manrope, Rundungen: Buttons 8 px, Karten 12 px.
+/* Corporate Design „Noir“: Schwarz + Grau + Salbei, Schrift Manrope, Rundungen: Buttons 8 px, Karten 12 px.
    Hell = das eigentliche Noir-Design (Standard). Dunkel = Graphit-Variante mit Salbei als Akzent. */
 :root{
   --oliv-dunkel:#47573f; --oliv:#5f7455; --salbei:#a3b899; --graphit:#181b19; --grau:#8b918d;
@@ -265,7 +265,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <script>
 'use strict';
 /* ====== Grundlagen ====== */
-const APP_VERSION = '2.7.0';
+const APP_VERSION = '2.7.1';
 const ITER = 600000;
 const AAD = new TextEncoder().encode('passwortdepot-v1');
 const $ = (s, r = document) => r.querySelector(s);
@@ -317,7 +317,7 @@ const DEFAULT_CATS = [
   {id:'kinder',  name:'Kinder',  emoji:'🧸', color:'#5f7455'},
   {id:'schule',  name:'Schule',  emoji:'🎒', color:'#566a78'}
 ];
-// Noir (v2.6): alte Standardfarben der Bereiche auf die neuen Farben umstellen; selbst gewählte Farben bleiben
+// Noir (v2.7): alte Standardfarben der Bereiche auf die neuen Farben umstellen; selbst gewählte Farben bleiben
 const OLD_CAT_COLORS = {'#6c8cff':'#7f9a75', '#f5a524':'#8c6d3a', '#ff6b9a':'#9a5b4f', '#22c3a6':'#5f7455', '#a77bff':'#566a78', '#4b5320':'#7f9a75', '#6b7135':'#5f7455'};
 const blankData = () => ({version:1, categories:DEFAULT_CATS.map(c => ({...c})), entries:[], settings:{autolock:5, clip:30, theme:'auto'}, created:now()});
 
@@ -572,6 +572,7 @@ function renderLock(msg) {
       if (wasRestore) toast('Ungespeicherte Änderungen wiederhergestellt', 'alert');
       if (wasLegacy) legacyDialog();
       if (S.dirty) scheduleSave();
+      if (!wasLegacy) bioAnbieten(pw);
     } catch {
       busy($('#go'), false);
       $('#err').textContent = 'Falsches Master-Passwort.';
@@ -1174,17 +1175,26 @@ async function bioPrf(credId, prfSalt) {
   if (!out) { const e = new Error('Dein Handy liefert für Passkeys keinen geheimen Schlüssel (PRF). Fingerabdruck-Entsperrung ist damit leider nicht möglich.'); e.name = 'NoPRF'; throw e; }
   return out;
 }
-async function bioSetup() {
+// Nach dem Entsperren mit Passwort: Fingerabdruck anbieten, wenn er auf diesem Gerät (noch) nicht eingerichtet ist,
+// z. B. nach einer Neuinstallation der App. „Später“ = zwei Wochen Ruhe.
+const BIO_SPAETER = 'passwortdepot-bio-spaeter';
+function bioAnbieten(pw) {
+  if (!BIO_OK || Bio.usable() || $('.overlay')) return;
+  try { if (Date.now() - Number(localStorage.getItem(BIO_SPAETER) || 0) < 14 * 864e5) return; } catch {}
+  bioSetup(pw);
+}
+async function bioSetup(bekannt) {
+  const frei = typeof bekannt === 'string';
   const m = modal(`<h2>Fingerabdruck einrichten</h2>
-    <p class="sub">Bestätige einmal dein Master-Passwort. Danach fragt das Handy nach deinem Fingerabdruck (unter Umständen zweimal).</p>
-    <form id="bf" autocomplete="off"><div class="field"><label>Master-Passwort</label><input class="inp" type="password" id="bp" autofocus autocomplete="current-password"></div>
+    <p class="sub">${frei ? 'Auf diesem Gerät ist die Entsperrung mit Fingerabdruck nicht eingerichtet. Jetzt einschalten? Das Handy fragt dann nach deinem Finger (unter Umständen zweimal).' : 'Bestätige einmal dein Master-Passwort. Danach fragt das Handy nach deinem Fingerabdruck (unter Umständen zweimal).'}</p>
+    <form id="bf" autocomplete="off"><div class="field" ${frei ? 'style="display:none"' : ''}><label>Master-Passwort</label><input class="inp" type="password" id="bp" autofocus autocomplete="current-password"></div>
     <div class="err" id="berr"></div>
     <div class="alert info">${ic('info')}<div>Das Master-Passwort wird verschlüsselt <b>nur auf diesem Gerät</b> abgelegt und lässt sich nur mit deinem Fingerabdruck wieder entschlüsseln. Am PC und auf neuen Geräten brauchst du weiterhin das Master-Passwort.</div></div>
-    <div class="btns"><button type="button" class="btn" id="bc">Abbrechen</button><button class="btn primary" id="bgo">${ic('key')}Einrichten</button></div></form>`);
-  $('#bc', m).onclick = closeModal;
+    <div class="btns"><button type="button" class="btn" id="bc">${frei ? 'Später' : 'Abbrechen'}</button><button class="btn primary" id="bgo">${ic('key')}Einrichten</button></div></form>`);
+  $('#bc', m).onclick = () => { if (frei) try { localStorage.setItem(BIO_SPAETER, Date.now()); } catch {} closeModal(); };
   $('#bf', m).onsubmit = async ev => {
     ev.preventDefault();
-    const pw = $('#bp', m).value, err = $('#berr', m);
+    const pw = frei ? bekannt : $('#bp', m).value, err = $('#berr', m);
     busy($('#bgo', m), true);
     try { const test = await Vault.seal(S.key, S.salt, S.iter, {}); await Vault.open(pw, test); }
     catch { busy($('#bgo', m), false); return err.textContent = 'Master-Passwort ist falsch.'; }
@@ -1204,6 +1214,7 @@ async function bioSetup() {
       const key = await bioKeyFrom(prfOut), iv = rnd(12);
       const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, enc.encode(pw));
       Bio.put({credId:b64(credId), prfSalt:b64(prfSalt), iv:b64(iv), ct:b64(ct), vaultSalt:b64(S.salt), created:now()});
+      navigator.storage?.persist?.().catch(() => {}); // Browser bitten, den Eintrag nicht von selbst zu löschen
       closeModal(); toast('Fingerabdruck eingerichtet', 'check');
     } catch (e) {
       busy($('#bgo', m), false);
